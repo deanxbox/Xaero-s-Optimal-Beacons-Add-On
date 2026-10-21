@@ -1,3 +1,7 @@
+# 1.3.1
+
+- Fixed a startup crash on Fabric Loader 0.20.0 with Xaero's World Map 1.47.x (Mixin transformation of xaero.map.gui.GuiMap failed: Too many operations). The add-on no longer mixes into the very large GuiMap class; the beacon right-click options and plan panel are now added through a small hook and Fabric screen events.
+
 # 1.3.0
 
 - Replaced the flat "Set Beacon Tier 1/2/3/4" right-click options with a single "Set Beacon Tier" entry that opens a submenu to pick the tier.
