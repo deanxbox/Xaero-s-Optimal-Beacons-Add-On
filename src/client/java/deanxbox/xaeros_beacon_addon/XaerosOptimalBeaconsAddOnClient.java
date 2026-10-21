@@ -8,6 +8,7 @@ public class XaerosOptimalBeaconsAddOnClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> MinimapCompat.syncCurrentWorld());
+		deanxbox.xaeros_beacon_addon.menu.GuiMapBeaconUi.register();
 		XaerosOptimalBeaconsAddOn.LOGGER.info("Xaero beacon helper client initialized.");
 	}
 }

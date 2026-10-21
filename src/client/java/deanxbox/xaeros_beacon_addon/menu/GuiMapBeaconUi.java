@@ -1,4 +1,4 @@
-package deanxbox.xaeros_beacon_addon.mixin.client;
+package deanxbox.xaeros_beacon_addon.menu;
 
 import deanxbox.xaeros_beacon_addon.beacon.BeaconPlanExport;
 import deanxbox.xaeros_beacon_addon.beacon.BeaconPlanPreference;
@@ -10,12 +10,11 @@ import deanxbox.xaeros_beacon_addon.beacon.BeaconTier;
 import deanxbox.xaeros_beacon_addon.beacon.BlockArea;
 import deanxbox.xaeros_beacon_addon.beacon.GapDirection;
 import deanxbox.xaeros_beacon_addon.config.BeaconClientConfig;
-import deanxbox.xaeros_beacon_addon.menu.BeaconRightClickOption;
-import deanxbox.xaeros_beacon_addon.menu.BeaconTierMenu;
 import deanxbox.xaeros_beacon_addon.overlay.BeaconOverlay;
 import deanxbox.xaeros_beacon_addon.overlay.BeaconOverlaySource;
 import deanxbox.xaeros_beacon_addon.overlay.BeaconOverlayState;
 import deanxbox.xaeros_beacon_addon.overlay.MinimapCompat;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,58 +24,72 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import xaero.map.gui.GuiMap;
 import xaero.map.gui.MapTileSelection;
-import xaero.map.gui.dropdown.rightclick.GuiRightClickMenu;
 import xaero.map.gui.dropdown.rightclick.RightClickOption;
 
-@Mixin(GuiMap.class)
-public abstract class GuiMapMixin {
+/**
+ * Beacon UI for Xaero's GuiMap. GuiMap is too big to mix into: Fabric Loader 0.20's ASM frame
+ * limit ("Too many operations") crashes any transform of it, so we reach its fields by reflection.
+ */
+public final class GuiMapBeaconUi {
+    private static Field f(String name) {
+        try {
+            Field field = GuiMap.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return field;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Unsupported Xaero's World Map version: GuiMap." + name, e);
+        }
+    }
+
+    private static final Field RIGHT_CLICK_X = f("rightClickX");
+    private static final Field RIGHT_CLICK_Z = f("rightClickZ");
+    private static final Field RIGHT_CLICK_DIM = f("rightClickDim");
+    private static final Field MAP_TILE_SELECTION = f("mapTileSelection");
+    private static final Field LAST_VIEWED_DIM = f("lastViewedDimensionId");
+
     private static final double MIN_LABEL_PIXELS_PER_BLOCK = 0.5D;
 
-    @Shadow
-    private int rightClickX;
+    private GuiMapBeaconUi() {
+    }
 
-    @Shadow
-    private int rightClickZ;
+    @SuppressWarnings("unchecked")
+    private static <T> T get(Field field, GuiMap guiMap) {
+        try {
+            return (T) field.get(guiMap);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
-    @Shadow
-    private ResourceKey<Level> rightClickDim;
+    private static int getInt(Field field, GuiMap guiMap) {
+        try {
+            return field.getInt(guiMap);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
-    @Shadow
-    private MapTileSelection mapTileSelection;
+    public static void register() {
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof GuiMap guiMap) {
+                ScreenEvents.afterRender(screen).register((s, graphics, mx, my, dt) -> renderBeaconUi(guiMap, graphics));
+            }
+        });
+    }
 
-    @Shadow
-    private double cameraX;
-
-    @Shadow
-    private double cameraZ;
-
-    @Shadow
-    private double scale;
-
-    @Shadow
-    private ResourceKey<Level> lastViewedDimensionId;
-
-    @Shadow
-    private GuiRightClickMenu rightClickMenu;
-
-    @Inject(method = "getRightClickOptions", at = @At("RETURN"))
-    private void addBeaconOptions(CallbackInfoReturnable<ArrayList<RightClickOption>> cir) {
-        ResourceKey<Level> dimension = rightClickDim;
+    public static void addOptions(GuiMap guiMap, ArrayList<RightClickOption> options) {
+        int rightClickX = getInt(RIGHT_CLICK_X, guiMap);
+        int rightClickZ = getInt(RIGHT_CLICK_Z, guiMap);
+        MapTileSelection mapTileSelection = get(MAP_TILE_SELECTION, guiMap);
+        ResourceKey<Level> dimension = get(RIGHT_CLICK_DIM, guiMap);
         if (dimension == null) {
             return;
         }
 
         BeaconOverlayState state = BeaconOverlayState.getInstance();
-        ArrayList<RightClickOption> options = cir.getReturnValue();
-        GuiMap guiMap = (GuiMap) (Object) this;
         int nextIndex = options.size();
 
         options.add(new BeaconRightClickOption("Place Beacon", nextIndex++, guiMap, screen ->
@@ -86,19 +99,19 @@ public abstract class GuiMapMixin {
         BeaconOverlay clickedOverlay = state.findOverlayAt(dimension, rightClickX, rightClickZ);
         BeaconOverlay clickedBeacon = state.findManualBeaconAt(dimension, rightClickX, rightClickZ);
         if (clickedBeacon != null) {
-            options.add(new BeaconRightClickOption("Set Beacon Tier", nextIndex++, guiMap, screen -> {
-                int menuX = rightClickMenu.getX();
-                int menuY = rightClickMenu.getY();
-                rightClickMenu = GuiRightClickMenu.getMenu(new BeaconTierMenu(clickedBeacon, state), guiMap, menuX, menuY, 150);
-                ((DropDownWidgetAccessor) rightClickMenu).setSelected(clickedBeacon.tier().ordinal());
-            }));
+            for (BeaconTier tier : BeaconTier.values()) {
+                BeaconTier selectedTier = tier;
+                options.add(new BeaconRightClickOption("Set Beacon Tier " + tier.tier(), nextIndex++, guiMap, screen ->
+                    state.updateManualBeaconTier(clickedBeacon, selectedTier)
+                ));
+            }
             options.add(new BeaconRightClickOption("Remove Beacon Preview", nextIndex++, guiMap, screen ->
                 state.removeManualBeacon(clickedBeacon)
             ));
         }
 
-        if (hasDraggedSelection()) {
-            BlockArea selectedArea = selectedArea();
+        if (hasDraggedSelection(mapTileSelection)) {
+            BlockArea selectedArea = selectedArea(mapTileSelection);
             BeaconTier selectedPlanTier = state.getSelectedPlanTier();
             BeaconPlanSnapMode selectedSnapMode = state.getSelectedPlanSnapMode();
             BeaconPlanPreference selectedPreference = state.getSelectedPlanPreference();
@@ -174,9 +187,8 @@ public abstract class GuiMapMixin {
         }
     }
 
-    @Inject(method = "renderPreDropdown", at = @At("TAIL"))
-    private void renderBeaconUi(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        ResourceKey<Level> dimension = lastViewedDimensionId;
+    private static void renderBeaconUi(GuiMap guiMap, GuiGraphics guiGraphics) {
+        ResourceKey<Level> dimension = get(LAST_VIEWED_DIM, guiMap);
         if (dimension == null) {
             return;
         }
@@ -186,27 +198,30 @@ public abstract class GuiMapMixin {
             return;
         }
 
-        renderPlanStatsPanel(guiGraphics, plan);
+        renderPlanStatsPanel(guiGraphics, plan, dimension);
     }
 
-    private void renderPlanStatsPanel(GuiGraphics guiGraphics, BeaconPlacementPlan plan) {
+    private static void renderPlanStatsPanel(GuiGraphics guiGraphics, BeaconPlacementPlan plan, ResourceKey<Level> dimension) {
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
         BeaconOverlayState state = BeaconOverlayState.getInstance();
+        BeaconClientConfig config = BeaconClientConfig.get();
         List<String> lines = new ArrayList<>();
         lines.add("Beacon Plan");
         lines.add(plan.preference().displayName() + " | " + plan.snapMode().displayName());
         lines.add("Tier " + plan.tier().tier() + " | Coverage " + coverageText(plan));
         lines.add(plan.beaconCount() + " beacons | " + plan.totalPyramidBlocks() + " blocks");
         lines.add(plan.stackBreakdown());
-        if (state.canAdjustPlanGaps(lastViewedDimensionId)) {
+        if (state.canAdjustPlanGaps(dimension)) {
             lines.add("Right-click plan to move gaps");
         }
 
-        List<String> placementLines = BeaconPlanExport.numberedPlacementLines(plan, 6);
-        lines.addAll(placementLines);
-        if (plan.beaconCount() > placementLines.size()) {
-            lines.add("+" + (plan.beaconCount() - placementLines.size()) + " more placements");
+        if (config.ui.showPlanLabels) {
+            List<String> placementLines = BeaconPlanExport.numberedPlacementLines(plan, 6);
+            lines.addAll(placementLines);
+            if (plan.beaconCount() > placementLines.size()) {
+                lines.add("+" + (plan.beaconCount() - placementLines.size()) + " more placements");
+            }
         }
 
         int width = 0;
@@ -233,31 +248,31 @@ public abstract class GuiMapMixin {
         }
     }
 
-    private BeaconRightClickOption inactiveInfoOption(String label, int index, GuiMap guiMap) {
+    private static BeaconRightClickOption inactiveInfoOption(String label, int index, GuiMap guiMap) {
         return (BeaconRightClickOption) new BeaconRightClickOption(label, index, guiMap, screen -> { }).setActive(false);
     }
 
-    private void copyPlanToClipboard(BeaconPlacementPlan plan) {
+    private static void copyPlanToClipboard(BeaconPlacementPlan plan) {
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.keyboardHandler.setClipboard(BeaconPlanExport.toClipboardText(plan));
         if (minecraft.player != null) {
-            minecraft.player.displayClientMessage(Component.literal("Copied beacon plan to clipboard."), false);
+            minecraft.player.sendSystemMessage(Component.literal("Copied beacon plan to clipboard."));
         }
     }
 
-    private void sendPlanToChat(BeaconPlacementPlan plan) {
+    private static void sendPlanToChat(BeaconPlacementPlan plan) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return;
         }
-        minecraft.player.displayClientMessage(Component.literal(plan.preference().displayName() + " | " + plan.snapMode().displayName()), false);
-        minecraft.player.displayClientMessage(Component.literal("Tier " + plan.tier().tier() + " | " + plan.beaconCount() + " beacons | " + coverageText(plan)), false);
+        minecraft.player.sendSystemMessage(Component.literal(plan.preference().displayName() + " | " + plan.snapMode().displayName()));
+        minecraft.player.sendSystemMessage(Component.literal("Tier " + plan.tier().tier() + " | " + plan.beaconCount() + " beacons | " + coverageText(plan)));
         for (String line : BeaconPlanExport.numberedPlacementLines(plan)) {
-            minecraft.player.displayClientMessage(Component.literal(line), false);
+            minecraft.player.sendSystemMessage(Component.literal(line));
         }
     }
 
-    private String shortPreference(BeaconPlanPreference preference) {
+    private static String shortPreference(BeaconPlanPreference preference) {
         return switch (preference) {
             case FULL_AREA -> "Full Coverage";
             case MINIMIZE_BEACONS -> "Minimize Beacons";
@@ -265,47 +280,47 @@ public abstract class GuiMapMixin {
         };
     }
 
-    private String shortSnapMode(BeaconPlanSnapMode snapMode) {
+    private static String shortSnapMode(BeaconPlanSnapMode snapMode) {
         return snapMode == BeaconPlanSnapMode.FREE ? "Free" : "Chunk";
     }
 
-    private String shortPlanMetrics(BeaconPlacementPlan plan) {
+    private static String shortPlanMetrics(BeaconPlacementPlan plan) {
         return plan.beaconCount() + " beacons | " + safeCoverageText(plan);
     }
 
-    private String togglePlanLabel(BeaconPlacementPlan plan) {
+    private static String togglePlanLabel(BeaconPlacementPlan plan) {
         return "Switch To " + shortPreference(plan.preference().next());
     }
 
-    private BeaconPlacementPlan toggledPlan(BeaconPlacementPlan plan) {
+    private static BeaconPlacementPlan toggledPlan(BeaconPlacementPlan plan) {
         return BeaconPlacementSolver.solve(plan.targetArea(), plan.tier(), plan.preference().next(), plan.snapMode());
     }
 
-    private String planSummary(BeaconPlacementPlan plan) {
+    private static String planSummary(BeaconPlacementPlan plan) {
         return shortPreference(plan.preference()) + " | " + shortSnapMode(plan.snapMode()) + " | " + plan.beaconCount() + " beacons";
     }
 
-    private String blockSummary(BeaconPlacementPlan plan) {
+    private static String blockSummary(BeaconPlacementPlan plan) {
         return safeCoverageText(plan) + " coverage | " + plan.stackBreakdown();
     }
 
-    private String coverageText(BeaconPlacementPlan plan) {
+    private static String coverageText(BeaconPlacementPlan plan) {
         return String.format(Locale.ROOT, "%.1f%%", plan.coverageRatio() * 100.0D);
     }
 
-    private String safeCoverageText(BeaconPlacementPlan plan) {
+    private static String safeCoverageText(BeaconPlacementPlan plan) {
         return String.format(Locale.ROOT, "%.1f pct", plan.coverageRatio() * 100.0D);
     }
 
-    private void updatePlanningTier(BeaconOverlayState state, BeaconTier tier) {
+    private static void updatePlanningTier(BeaconOverlayState state, BeaconTier tier) {
         state.setSelectedPlanTier(tier);
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {
-            minecraft.player.displayClientMessage(Component.literal("Planning tier set to T" + tier.tier() + "."), false);
+            minecraft.player.sendSystemMessage(Component.literal("Planning tier set to T" + tier.tier() + "."));
         }
     }
 
-    private BeaconTier nextTier(BeaconTier currentTier) {
+    private static BeaconTier nextTier(BeaconTier currentTier) {
         return switch (currentTier) {
             case FOUR -> BeaconTier.THREE;
             case THREE -> BeaconTier.TWO;
@@ -314,17 +329,17 @@ public abstract class GuiMapMixin {
         };
     }
 
-    private BeaconPlanSnapMode nextSnapMode(BeaconPlanSnapMode currentMode) {
+    private static BeaconPlanSnapMode nextSnapMode(BeaconPlanSnapMode currentMode) {
         return currentMode == BeaconPlanSnapMode.FREE ? BeaconPlanSnapMode.CHUNK_GRID : BeaconPlanSnapMode.FREE;
     }
 
-    private boolean hasDraggedSelection() {
+    private static boolean hasDraggedSelection(MapTileSelection mapTileSelection) {
         return mapTileSelection != null
             && (mapTileSelection.getStartX() != mapTileSelection.getEndX()
             || mapTileSelection.getStartZ() != mapTileSelection.getEndZ());
     }
 
-    private BlockArea selectedArea() {
+    private static BlockArea selectedArea(MapTileSelection mapTileSelection) {
         int minX = mapTileSelection.getLeft() << 4;
         int maxX = ((mapTileSelection.getRight() + 1) << 4) - 1;
         int minZ = mapTileSelection.getTop() << 4;
@@ -332,5 +347,6 @@ public abstract class GuiMapMixin {
         return new BlockArea(minX, minZ, maxX, maxZ);
     }
 }
+
 
 
