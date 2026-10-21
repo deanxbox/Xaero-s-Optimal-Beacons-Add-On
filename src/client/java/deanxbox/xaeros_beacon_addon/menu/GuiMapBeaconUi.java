@@ -256,7 +256,7 @@ public final class GuiMapBeaconUi {
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.keyboardHandler.setClipboard(BeaconPlanExport.toClipboardText(plan));
         if (minecraft.player != null) {
-            minecraft.player.sendSystemMessage(Component.literal("Copied beacon plan to clipboard."));
+            minecraft.player.displayClientMessage(Component.literal("Copied beacon plan to clipboard."), false);
         }
     }
 
@@ -265,10 +265,10 @@ public final class GuiMapBeaconUi {
         if (minecraft.player == null) {
             return;
         }
-        minecraft.player.sendSystemMessage(Component.literal(plan.preference().displayName() + " | " + plan.snapMode().displayName()));
-        minecraft.player.sendSystemMessage(Component.literal("Tier " + plan.tier().tier() + " | " + plan.beaconCount() + " beacons | " + coverageText(plan)));
+        minecraft.player.displayClientMessage(Component.literal(plan.preference().displayName() + " | " + plan.snapMode().displayName()), false);
+        minecraft.player.displayClientMessage(Component.literal("Tier " + plan.tier().tier() + " | " + plan.beaconCount() + " beacons | " + coverageText(plan)), false);
         for (String line : BeaconPlanExport.numberedPlacementLines(plan)) {
-            minecraft.player.sendSystemMessage(Component.literal(line));
+            minecraft.player.displayClientMessage(Component.literal(line), false);
         }
     }
 
@@ -316,7 +316,7 @@ public final class GuiMapBeaconUi {
         state.setSelectedPlanTier(tier);
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {
-            minecraft.player.sendSystemMessage(Component.literal("Planning tier set to T" + tier.tier() + "."));
+            minecraft.player.displayClientMessage(Component.literal("Planning tier set to T" + tier.tier() + "."), false);
         }
     }
 
