@@ -37,42 +37,9 @@ public final class BeaconOverlayState {
         return INSTANCE;
     }
 
-    public synchronized BeaconTier getDefaultManualTier() {
-        return config.planner.defaultManualTier;
-    }
 
-    public synchronized void setDefaultManualTier(BeaconTier tier) {
-        config.planner.defaultManualTier = tier;
-        config.save();
-    }
 
-    public synchronized BeaconOverlay placeManualBeacon(ResourceKey<Level> dimension, int x, int z, BeaconTier tier) {
-        BeaconOverlay beacon = new BeaconOverlay(dimension, x, z, tier, BeaconOverlaySource.MANUAL);
-        manualBeacons.removeIf(existing -> existing.dimension().equals(dimension) && existing.x() == x && existing.z() == z);
-        manualBeacons.add(beacon);
-        onStateChanged();
-        return beacon;
-    }
 
-    public synchronized BeaconOverlay updateManualBeaconTier(BeaconOverlay beacon, BeaconTier tier) {
-        manualBeacons.remove(beacon);
-        BeaconOverlay updated = new BeaconOverlay(beacon.dimension(), beacon.x(), beacon.z(), tier, BeaconOverlaySource.MANUAL);
-        manualBeacons.add(updated);
-        onStateChanged();
-        return updated;
-    }
-
-    public synchronized void removeManualBeacon(BeaconOverlay beacon) {
-        if (manualBeacons.remove(beacon)) {
-            onStateChanged();
-        }
-    }
-
-    public synchronized void clearManualBeacons(ResourceKey<Level> dimension) {
-        if (manualBeacons.removeIf(beacon -> beacon.dimension().equals(dimension))) {
-            onStateChanged();
-        }
-    }
 
     public synchronized void setSelectedPlanTier(BeaconTier tier) {
         selectedPlanTier = tier;
@@ -105,6 +72,7 @@ public final class BeaconOverlayState {
     }
 
     public synchronized void setPlan(ResourceKey<Level> dimension, BeaconPlacementPlan plan) {
+        dragging = false; // a committed plan always ends any live drag
         MinimapCompat.clearGeneratedPlanWaypoints();
         this.planDimension = dimension;
         this.plan = plan;
@@ -112,7 +80,41 @@ public final class BeaconOverlayState {
         onStateChanged();
     }
 
+    // Live drag: the plan changes every frame, so skip Xaero's slow highlight rebuild and minimap sync until release.
+    private boolean dragging;
+    private long liveUntilMs;
+
+    public synchronized void beginPlanDrag() {
+        dragging = true;
+        invalidateHighlights(); // Xaero drops its copy of the plan heatmap; the UI draws it live meanwhile
+    }
+
+    public synchronized void updatePlanLive(ResourceKey<Level> dimension, BeaconPlacementPlan plan) {
+        this.planDimension = dimension;
+        this.plan = plan;
+    }
+
+    public synchronized void endPlanDrag() {
+        if (!dragging) {
+            return;
+        }
+        dragging = false;
+        liveUntilMs = net.minecraft.util.Util.getMillis() + 700; // keep the live heatmap until Xaero has rebuilt its own
+        if (plan != null) {
+            setPlan(planDimension, plan);
+        }
+    }
+
+    public synchronized boolean isPlanDragging() {
+        return dragging;
+    }
+
+    public synchronized boolean isPlanLive() {
+        return dragging || net.minecraft.util.Util.getMillis() < liveUntilMs;
+    }
+
     public synchronized void clearPlan() {
+        dragging = false;
         if (!plannedBeacons.isEmpty() || plan != null) {
             MinimapCompat.clearGeneratedPlanWaypoints();
             plannedBeacons.clear();
@@ -130,8 +132,14 @@ public final class BeaconOverlayState {
         return hasPlan(dimension) ? plan : null;
     }
 
-    public synchronized boolean hasManualBeacons(ResourceKey<Level> dimension) {
-        return manualBeacons.stream().anyMatch(beacon -> beacon.dimension().equals(dimension));
+    /** One locked read so a drag starting between two calls cannot give Xaero a mixed view. */
+    public synchronized BeaconPlacementPlan getPlanForHighlight(ResourceKey<Level> dimension) {
+        return dragging ? null : getPlan(dimension);
+    }
+
+    public synchronized List<BeaconOverlay> getOverlaysForHighlight(ResourceKey<Level> dimension) {
+        List<BeaconOverlay> all = getOverlays(dimension);
+        return dragging ? all.stream().filter(o -> o.source() != BeaconOverlaySource.PLAN).toList() : all;
     }
 
     public synchronized List<BeaconOverlay> getOverlays(ResourceKey<Level> dimension) {
@@ -150,27 +158,8 @@ public final class BeaconOverlayState {
         return List.copyOf(overlays);
     }
 
-    public synchronized BeaconOverlay findManualBeaconAt(ResourceKey<Level> dimension, int blockX, int blockZ) {
-        return manualBeacons.stream()
-            .filter(beacon -> beacon.dimension().equals(dimension) && beacon.containsBlock(blockX, blockZ))
-            .min(Comparator.comparingInt(beacon -> Math.abs(beacon.x() - blockX) + Math.abs(beacon.z() - blockZ)))
-            .orElse(null);
-    }
 
-    public synchronized BeaconOverlay findOverlayAt(ResourceKey<Level> dimension, int blockX, int blockZ) {
-        return getOverlays(dimension).stream()
-            .filter(beacon -> beacon.containsBlock(blockX, blockZ))
-            .min(Comparator.comparingInt(beacon -> Math.abs(beacon.x() - blockX) + Math.abs(beacon.z() - blockZ)))
-            .orElse(null);
-    }
 
-    public synchronized boolean canAdjustPlanGaps(ResourceKey<Level> dimension) {
-        return config.ui.enableDirectionalGapAdjustment
-            && hasPlan(dimension)
-            && plan != null
-            && plan.preference() != BeaconPlanPreference.FULL_AREA
-            && plan.coverageRatio() < 0.9999D;
-    }
 
     public synchronized void invalidateHighlights() {
         WorldMapSession session = WorldMapSession.getCurrentSession();

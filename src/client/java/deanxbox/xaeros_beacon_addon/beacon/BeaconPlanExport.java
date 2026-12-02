@@ -28,31 +28,6 @@ public final class BeaconPlanExport {
         return lines;
     }
 
-    public static String toClipboardText(BeaconPlacementPlan plan) {
-        List<BeaconPlacement> placements = sortedPlacements(plan);
-        StringBuilder builder = new StringBuilder(Math.max(128, placements.size() * 18));
-        builder.append(plan.preference().displayName())
-            .append(" | ")
-            .append(plan.snapMode().displayName())
-            .append(System.lineSeparator())
-            .append("Tier ")
-            .append(plan.tier().tier())
-            .append(" | ")
-            .append(plan.beaconCount())
-            .append(" beacons | ")
-            .append(String.format(Locale.ROOT, "%.1f%%", plan.coverageRatio() * 100.0D))
-            .append(System.lineSeparator())
-            .append("Blocks: ")
-            .append(plan.totalPyramidBlocks())
-            .append(" | ")
-            .append(plan.stackBreakdown());
-
-        for (int index = 0; index < placements.size(); index++) {
-            builder.append(System.lineSeparator())
-                .append(formatPlacementLine(index + 1, placements.get(index)));
-        }
-        return builder.toString();
-    }
 
     public static List<BeaconPlacement> sortedPlacements(BeaconPlacementPlan plan) {
         ArrayList<BeaconPlacement> sorted = new ArrayList<>(plan.placements());
