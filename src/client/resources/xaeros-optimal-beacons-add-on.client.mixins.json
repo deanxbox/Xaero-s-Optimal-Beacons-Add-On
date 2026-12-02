@@ -3,7 +3,6 @@
 	"package": "deanxbox.xaeros_beacon_addon.mixin.client",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"DropDownWidgetAccessor",
 		"GuiRightClickMenuMixin",
 		"HighlighterRegistryMixin"
 	],

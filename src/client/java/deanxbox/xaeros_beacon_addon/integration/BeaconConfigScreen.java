@@ -37,10 +37,6 @@ public final class BeaconConfigScreen {
             .setDefaultValue(BeaconTier.max())
             .setSaveConsumer(state::setSelectedPlanTier)
             .build());
-        general.addEntry(entryBuilder.startEnumSelector(Component.literal("Default Manual Beacon Tier"), BeaconTier.class, state.getDefaultManualTier())
-            .setDefaultValue(BeaconTier.max())
-            .setSaveConsumer(state::setDefaultManualTier)
-            .build());
         general.addEntry(entryBuilder.startEnumSelector(Component.literal("Default Plan Mode"), BeaconPlanPreference.class, state.getSelectedPlanPreference())
             .setDefaultValue(BeaconPlanPreference.FULL_AREA)
             .setSaveConsumer(state::setSelectedPlanPreference)
@@ -57,10 +53,6 @@ public final class BeaconConfigScreen {
             .setDefaultValue(true)
             .setSaveConsumer(value -> config.ui.showHeatmap = value)
             .build());
-        general.addEntry(entryBuilder.startBooleanToggle(Component.literal("Enable Gap Direction Controls"), config.ui.enableDirectionalGapAdjustment)
-            .setDefaultValue(true)
-            .setSaveConsumer(value -> config.ui.enableDirectionalGapAdjustment = value)
-            .build());
 
         addColorEntry(colors, entryBuilder, "Manual Fill", config.colors.manualFill, value -> config.colors.manualFill = value);
         addColorEntry(colors, entryBuilder, "Manual Inner Border", config.colors.manualInnerBorder, value -> config.colors.manualInnerBorder = value);
@@ -70,7 +62,6 @@ public final class BeaconConfigScreen {
         addColorEntry(colors, entryBuilder, "Covered", config.colors.planCovered, value -> config.colors.planCovered = value);
         addColorEntry(colors, entryBuilder, "Overlap", config.colors.planOverlap, value -> config.colors.planOverlap = value);
         addColorEntry(colors, entryBuilder, "Heavy Overlap", config.colors.planHeavyOverlap, value -> config.colors.planHeavyOverlap = value);
-        addColorEntry(colors, entryBuilder, "Uncovered", config.colors.planUncovered, value -> config.colors.planUncovered = value);
         addColorEntry(colors, entryBuilder, "Plan Inner Border", config.colors.planInnerBorder, value -> config.colors.planInnerBorder = value);
         addColorEntry(colors, entryBuilder, "Plan Border", config.colors.planBorder, value -> config.colors.planBorder = value);
         addColorEntry(colors, entryBuilder, "Plan Ring", config.colors.planRing, value -> config.colors.planRing = value);

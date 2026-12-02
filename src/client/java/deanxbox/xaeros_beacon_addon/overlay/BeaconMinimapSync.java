@@ -79,41 +79,6 @@ public final class BeaconMinimapSync {
         lastSyncedNanos = now;
     }
 
-    public static void createPlanTemporaryWaypoints() {
-        MinimapWorld currentWorld = currentWorld();
-        if (currentWorld == null || currentWorld.getDimId() == null) {
-            return;
-        }
-
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(currentWorld.getDimId());
-        if (plan == null) {
-            return;
-        }
-
-        clearGeneratedPlanWaypoints();
-
-        int index = 1;
-        for (BeaconOverlay overlay : BeaconOverlayState.getInstance().getOverlays(currentWorld.getDimId())) {
-            if (overlay.source() != BeaconOverlaySource.PLAN) {
-                continue;
-            }
-            Waypoint waypoint = new Waypoint(
-                overlay.x(),
-                64,
-                overlay.z(),
-                GENERATED_TEMP_PREFIX + index,
-                Integer.toString(index % 10),
-                WaypointColor.WHITE,
-                WaypointPurpose.NORMAL,
-                true,
-                false
-            );
-            waypoint.setTemporary(true);
-            waypoint.setThirdPartyOrigin(GENERATED_WAYPOINTS_ORIGIN);
-            currentWorld.getCurrentWaypointSet().add(waypoint);
-            index++;
-        }
-    }
 
     public static void clearGeneratedPlanWaypoints() {
         MinimapWorld currentWorld = currentWorld();
