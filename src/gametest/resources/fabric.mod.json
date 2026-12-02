@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "xaeros_beacons_testmod",
+  "version": "1.0.0",
+  "name": "Xaero Beacons Test Mod",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["deanxbox.xaeros_beacon_addon.gametest.MapUiGameTest"]
+  }
+}

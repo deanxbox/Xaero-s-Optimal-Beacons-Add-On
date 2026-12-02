@@ -107,7 +107,6 @@ public final class BeaconClientConfig {
         public int planCovered = rgba(63, 168, 214, 34);
         public int planOverlap = rgba(255, 223, 77, 88);
         public int planHeavyOverlap = rgba(212, 48, 48, 168);
-        public int planUncovered = rgba(156, 92, 255, 118);
         public int planInnerBorder = rgba(122, 201, 235, 78);
         public int planBorder = rgba(196, 238, 250, 160);
         public int planRing = rgba(26, 34, 46, 245);
