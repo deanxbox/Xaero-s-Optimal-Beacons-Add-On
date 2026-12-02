@@ -18,11 +18,6 @@ public final class MinimapCompat {
         }
     }
 
-    public static void createPlanTemporaryWaypoints() {
-        if (AVAILABLE) {
-            BeaconMinimapSync.createPlanTemporaryWaypoints();
-        }
-    }
 
     public static void clearGeneratedPlanWaypoints() {
         if (AVAILABLE) {

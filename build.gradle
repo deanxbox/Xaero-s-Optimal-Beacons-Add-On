@@ -28,6 +28,14 @@ loom {
 
 }
 
+fabricApi.configureTests {
+	createSourceSet = true
+	enableGameTests = false
+	enableClientGameTests = true
+	modId = "xaeros_beacons_testmod"
+	username = "Bot"
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings loom.officialMojangMappings()
@@ -45,6 +53,14 @@ dependencies {
     modCompileOnly "com.terraformersmc:modmenu:17.0.0"
     modLocalRuntime "com.terraformersmc:modmenu:17.0.0"
     modImplementation "maven.modrinth:cloth-config:21.11.153+fabric"
+
+	gametestImplementation sourceSets.main.output
+	gametestImplementation sourceSets.client.output
+}
+
+sourceSets.gametest {
+	compileClasspath = sourceSets.client.compileClasspath + compileClasspath
+	runtimeClasspath = sourceSets.client.runtimeClasspath + runtimeClasspath
 }
 
 processResources {

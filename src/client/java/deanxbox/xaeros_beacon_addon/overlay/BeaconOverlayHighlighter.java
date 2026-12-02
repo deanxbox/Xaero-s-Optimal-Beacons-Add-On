@@ -17,14 +17,23 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
         super(true);
     }
 
+    // While the plan is being dragged the UI draws it live, so Xaero must not draw a stale copy.
+    private static BeaconPlacementPlan plan(ResourceKey<Level> dimension) {
+        return BeaconOverlayState.getInstance().getPlanForHighlight(dimension);
+    }
+
+    private static List<BeaconOverlay> overlays(ResourceKey<Level> dimension) {
+        return BeaconOverlayState.getInstance().getOverlaysForHighlight(dimension);
+    }
+
     @Override
     public int calculateRegionHash(ResourceKey<Level> dimension, int regionX, int regionZ) {
         int hash = 1;
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(dimension);
+        BeaconPlacementPlan plan = plan(dimension);
         if (plan != null && plan.targetArea().intersectsRegion(regionX, regionZ)) {
             hash = 31 * hash + plan.hashCode();
         }
-        for (BeaconOverlay overlay : BeaconOverlayState.getInstance().getOverlays(dimension)) {
+        for (BeaconOverlay overlay : overlays(dimension)) {
             if (overlay.intersectsRegion(regionX, regionZ)) {
                 hash = 31 * hash + overlay.hashCode();
             }
@@ -34,11 +43,11 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
 
     @Override
     public boolean regionHasHighlights(ResourceKey<Level> dimension, int regionX, int regionZ) {
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(dimension);
+        BeaconPlacementPlan plan = plan(dimension);
         if (plan != null && plan.targetArea().intersectsRegion(regionX, regionZ)) {
             return true;
         }
-        for (BeaconOverlay overlay : BeaconOverlayState.getInstance().getOverlays(dimension)) {
+        for (BeaconOverlay overlay : overlays(dimension)) {
             if (overlay.intersectsRegion(regionX, regionZ)) {
                 return true;
             }
@@ -48,11 +57,11 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
 
     @Override
     public boolean chunkIsHighlit(ResourceKey<Level> dimension, int chunkX, int chunkZ) {
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(dimension);
+        BeaconPlacementPlan plan = plan(dimension);
         if (plan != null && BeaconClientConfig.get().ui.showHeatmap && plan.targetArea().intersectsChunk(chunkX, chunkZ)) {
             return true;
         }
-        for (BeaconOverlay overlay : BeaconOverlayState.getInstance().getOverlays(dimension)) {
+        for (BeaconOverlay overlay : overlays(dimension)) {
             if (overlay.intersectsChunk(chunkX, chunkZ)) {
                 return true;
             }
@@ -67,8 +76,8 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
         int originX = chunkX << 4;
         int originZ = chunkZ << 4;
         boolean found = false;
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(dimension);
-        List<BeaconOverlay> overlays = BeaconOverlayState.getInstance().getOverlays(dimension);
+        BeaconPlacementPlan plan = plan(dimension);
+        List<BeaconOverlay> overlays = overlays(dimension);
 
         if (plan != null && BeaconClientConfig.get().ui.showHeatmap && plan.targetArea().intersectsChunk(chunkX, chunkZ)) {
             found = true;
@@ -114,7 +123,7 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
     @Override
     public Component getBlockHighlightSubtleTooltip(ResourceKey<Level> dimension, int blockX, int blockZ) {
         BeaconOverlay overlay = findOverlay(dimension, blockX, blockZ);
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(dimension);
+        BeaconPlacementPlan plan = plan(dimension);
         if (overlay != null) {
             return Component.literal("Place beacon here | tier " + overlay.tier().tier());
         }
@@ -134,7 +143,7 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
     @Override
     public Component getBlockHighlightBluntTooltip(ResourceKey<Level> dimension, int blockX, int blockZ) {
         BeaconOverlay overlay = findOverlay(dimension, blockX, blockZ);
-        BeaconPlacementPlan plan = BeaconOverlayState.getInstance().getPlan(dimension);
+        BeaconPlacementPlan plan = plan(dimension);
         if (overlay != null) {
             return Component.literal("Beacon center: " + overlay.x() + ", " + overlay.z());
         }
@@ -154,7 +163,7 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
     }
 
     private BeaconOverlay findOverlay(ResourceKey<Level> dimension, int blockX, int blockZ) {
-        for (BeaconOverlay overlay : BeaconOverlayState.getInstance().getOverlays(dimension)) {
+        for (BeaconOverlay overlay : overlays(dimension)) {
             if (overlay.containsBlock(blockX, blockZ)) {
                 return overlay;
             }
@@ -189,7 +198,7 @@ public class BeaconOverlayHighlighter extends AbstractHighlighter {
 
     private static int overlapColor(BeaconClientConfig.OverlayColors colors, int overlap) {
         return switch (overlap) {
-            case 0 -> colors.planUncovered;
+            case 0 -> 0;
             case 1 -> colors.planCovered;
             case 2 -> colors.planOverlap;
             default -> colors.planHeavyOverlap;
