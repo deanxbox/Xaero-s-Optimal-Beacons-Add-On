@@ -7,6 +7,7 @@
 - Dragging is much faster: the heatmap is drawn live and the map overlay refreshes once on release.
 - Removed the manual beacon placement, tier submenu and gap-direction controls.
 - Added client GameTests for the map UI.
+- Added Minecraft 26.4 support (Fabric API 0.169.3, Xaero World Map 1.47.5, Cloth Config 26.4.162, ModMenu 22.0.0-rc.1).
 
 # 1.3.1
 

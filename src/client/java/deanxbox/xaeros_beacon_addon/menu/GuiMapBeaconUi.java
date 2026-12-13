@@ -81,7 +81,11 @@ public final class GuiMapBeaconUi {
                 endDrag();
                 registerResize(guiMap, screen);
                 ScreenEvents.remove(screen).register(s -> endDrag()); // closed mid-drag: the release goes elsewhere
-                ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, dt) -> renderBeaconUi(guiMap, graphics, mx, my));
+                ScreenEvents.afterExtract(screen).register((s, graphics) -> {
+                    var mh = Minecraft.getInstance().mouseHandler;
+                    var win2 = Minecraft.getInstance().getWindow();
+                    renderBeaconUi(guiMap, graphics, (int) mh.getScaledXPos(win2), (int) mh.getScaledYPos(win2));
+                });
             }
         });
     }
@@ -422,8 +426,8 @@ public final class GuiMapBeaconUi {
         if (dragSides != 0) {
             var mc = Minecraft.getInstance(); // render coords are truncated; use the same scaling as the press/release events
             var win = mc.getWindow();
-            updateResize(guiMap, dimension, mc.mouseHandler.xpos() * win.getGuiScaledWidth() / win.getScreenWidth(),
-                mc.mouseHandler.ypos() * win.getGuiScaledHeight() / win.getScreenHeight()); // ended by the release event
+            updateResize(guiMap, dimension, mc.mouseHandler.getScaledXPos(win),
+                mc.mouseHandler.getScaledYPos(win)); // ended by the release event
             plan = BeaconOverlayState.getInstance().getPlan(dimension);
         }
         if (BeaconOverlayState.getInstance().isPlanLive()) {
